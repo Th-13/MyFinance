@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minhas Finanças</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #082146;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      background: #c9c9c9;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.08);
+      padding: 2rem;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .container :hover {
+      transition: all .2s;
+      
+       }
+
+    h1 {
+      text-align: center;
+      color: #1f1f20;
+      margin-bottom: 1.5rem;
+      font-size: 1.6rem;
+    }
+
+    .balance-card {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      color: #1f83bd;
+      border-radius: 10px;
+      padding: 1.2rem;
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .balance-card span {
+      font-size: .85rem;
+      opacity: .8;
+    }
+
+    .balance-card strong {
+      display: block;
+      font-size: 1.8rem;
+      margin-top: .3rem;
+    }
+
+    .balance-card strong.positive { color: #4ade80; }
+    .balance-card strong.negative { color: #f87171; }
+
+    form {
+      display: grid;
+      gap: .7rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .7rem;
+    }
+
+    input, select {
+      padding: .6rem .8rem;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: .95rem;
+      width: 100%;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: #4f46e5;
+    }
+
+    button {
+      padding: .7rem;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background .2s;
+    }
+
+    button:hover { background: #4338ca;
+    border-radius: 80px; }
+
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: .8rem;
+    }
+
+    .list-header h2 { font-size: 1.1rem; color: #333; }
+
+    .filters {
+      display: flex;
+      gap: .4rem;
+    }
+
+    .filters button {
+      padding: .3rem .7rem;
+      font-size: .8rem;
+      background: #e5e7eb;
+      color: #333;
+    }
+
+    .filters button.active {
+      background: #4f46e5;
+      color: #fff;
+    }
+
+    ul { list-style: none; }
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: .7rem .5rem;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    li:last-child { border-bottom: none; }
+
+    .tx-info { display: flex; flex-direction: column; }
+    .tx-info span { font-size: .85rem; color: #666; }
+
+    .tx-amount { font-weight: 600; font-size: .95rem; }
+    .tx-amount.income { color: #16a34a; }
+    .tx-amount.expense { color: #dc2626; }
+
+    .btn-delete {
+      background: none;
+      border: none;
+      color: #999;
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: .2rem .4rem;
+    }
+
+    .btn-delete:hover { color: #dc2626; }
+
+    .empty {
+      text-align: center;
+      color: #999;
+      padding: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1> Minhas Finanças</h1>
+
+    <div class="balance-card">
+      <span>Saldo atual</span>
+      <strong id="balance">R$ 0,00</strong>
+    </div>
+
+    <form id="form">
+      <input type="text" id="desc" placeholder="Descrição (ex: Salário)" required>
+      <div class="row">
+        <input type="number" id="valor" placeholder="Valor (R$)" step="0.01" min="0.01" required>
+        <select id="tipo">
+          <option value="receita">Receita</option>
+          <option value="despesa">Despesa</option>
+        </select>
+      </div>
+      <button type="submit">Adicionar</button>
+    </form>
+
+    <div class="list-header">
+      <h2>Transações</h2>
+      <div class="filters">
+        <button data-filter="all" class="active">Todas</button>
+        <button data-filter="receita">Receitas</button>
+        <button data-filter="despesa">Despesas</button>
+      </div>
+    </div>
+
+    <ul id="lista"></ul>
+  </div>
+
+  <script>
+    let transacoes = JSON.parse(localStorage.getItem('transacoes') || '[]');
+    let filtroAtual = 'all';
+
+    const form = document.getElementById('form');
+    const lista = document.getElementById('lista');
+    const balanceEl = document.getElementById('balance');
+
+    function salvar() {
+      localStorage.setItem('transacoes', JSON.stringify(transacoes));
+    }
+
+    function formatar(valor) {
+      return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function atualizar() {
+      const filtradas = filtroAtual === 'all'
+        ? transacoes
+        : transacoes.filter(t => t.tipo === filtroAtual);
+
+      lista.innerHTML = '';
+
+      if (filtradas.length === 0) {
+        lista.innerHTML = '<li class="empty">Nenhuma transação</li>';
+      } else {
+        filtradas.forEach(t => {
+          const li = document.createElement('li');
+          li.innerHTML = `
+            <div class="tx-info">
+              ${t.desc}
+              <span>${new Date(t.data).toLocaleDateString('pt-BR')}</span>
+            </div>
+            <span class="tx-amount ${t.tipo}">${t.tipo === 'receita' ? '+' : '-'} ${formatar(t.valor)}</span>
+            <button class="btn-delete" onclick="remover(${t.id})">✕</button>
+          `;
+          lista.appendChild(li);
+        });
+      }
+
+      const saldo = transacoes.reduce((acc, t) =>
+        acc + (t.tipo === 'receita' ? t.valor : -t.valor), 0);
+
+      balanceEl.textContent = formatar(saldo);
+      balanceEl.className = saldo >= 0 ? 'positive' : 'negative';
+    }
+
+    function remover(id) {
+      transacoes = transacoes.filter(t => t.id !== id);
+      salvar();
+      atualizar();
+    }
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      transacoes.push({
+        id: Date.now(),
+        desc: document.getElementById('desc').value.trim(),
+        valor: parseFloat(document.getElementById('valor').value),
+        tipo: document.getElementById('tipo').value,
+        data: new Date().toISOString()
+      });
+      salvar();
+      atualizar();
+      form.reset();
+    });
+
+    document.querySelectorAll('.filters button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector('.filters .active').classList.remove('active');
+        btn.classList.add('active');
+        filtroAtual = btn.dataset.filter;
+        atualizar();
+      });
+    });
+
+    atualizar();
+  </script>
+</body>
+</html>   
